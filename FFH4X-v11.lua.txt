@@ -1,0 +1,1336 @@
+-- FFH4X Hub (Snake Slither & Turn Animation / Tiger & Bird Morph)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+
+local function getCamera()
+	return Workspace.CurrentCamera
+end
+
+local existingGui = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("FFH4X_GUI")
+if existingGui then
+	existingGui:Destroy()
+end
+
+local State = {
+	Fly = false,
+	SpeedEnabled = false,
+	SpeedValue = 50,
+	JumpEnabled = false,
+	JumpValue = 100,
+	InfJump = false,
+	ESP = false,
+	Noclip = false,
+	MorphTiger = false,
+	MorphBird = false,
+	MorphSnake = false,
+	IsTransforming = false,
+	HoverCFrame = nil,
+}
+
+local MorphFolder = Instance.new("Folder")
+MorphFolder.Name = "FFH4X_Morphs"
+MorphFolder.Parent = Workspace
+
+local ESPFolder = Instance.new("Folder")
+ESPFolder.Name = "FFH4X_ESP"
+ESPFolder.Parent = player:WaitForChild("PlayerGui")
+
+local SavedLighting = {}
+
+local function getChar()
+	return player.Character
+end
+
+local function getHumanoid(char)
+	return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function getRoot(char)
+	return char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+end
+
+--------------------------------------------------
+-- สร้าง GUI (FFH4X)
+--------------------------------------------------
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FFH4X_GUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name = "ToggleBtn"
+ToggleBtn.Size = UDim2.new(0, 110, 0, 38)
+ToggleBtn.Position = UDim2.new(0, 16, 0, 120)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+ToggleBtn.TextColor3 = Color3.fromRGB(255, 115, 20)
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.TextSize = 15
+ToggleBtn.Text = "FFH4X [ON]"
+ToggleBtn.Active = true
+ToggleBtn.Draggable = true
+ToggleBtn.Parent = ScreenGui
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 8)
+local ToggleStroke = Instance.new("UIStroke", ToggleBtn)
+ToggleStroke.Color = Color3.fromRGB(255, 115, 20)
+ToggleStroke.Thickness = 1.5
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 430, 0, 340)
+MainFrame.Position = UDim2.new(0.5, -215, 0.5, -170)
+MainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
+local MainStroke = Instance.new("UIStroke", MainFrame)
+MainStroke.Color = Color3.fromRGB(255, 115, 20)
+MainStroke.Thickness = 1.5
+
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 42)
+TopBar.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 12)
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, -80, 1, 0)
+TitleLabel.Position = UDim2.new(0, 14, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "⚡ FFH4X | DELTA HUB"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 130, 30)
+TitleLabel.Font = Enum.Font.GothamBlack
+TitleLabel.TextSize = 16
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.Parent = TopBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -38, 0, 6)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(45, 20, 20)
+CloseBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 14
+CloseBtn.Text = "X"
+CloseBtn.Parent = TopBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+
+local TabBar = Instance.new("Frame")
+TabBar.Size = UDim2.new(1, -20, 0, 34)
+TabBar.Position = UDim2.new(0, 10, 0, 48)
+TabBar.BackgroundTransparency = 1
+TabBar.Parent = MainFrame
+
+local TabGeneralBtn = Instance.new("TextButton")
+TabGeneralBtn.Size = UDim2.new(0.49, 0, 1, 0)
+TabGeneralBtn.Position = UDim2.new(0, 0, 0, 0)
+TabGeneralBtn.BackgroundColor3 = Color3.fromRGB(255, 115, 20)
+TabGeneralBtn.TextColor3 = Color3.fromRGB(15, 15, 15)
+TabGeneralBtn.Font = Enum.Font.GothamBold
+TabGeneralBtn.TextSize = 13
+TabGeneralBtn.Text = "สคริปรวม"
+TabGeneralBtn.Parent = TabBar
+Instance.new("UICorner", TabGeneralBtn).CornerRadius = UDim.new(0, 7)
+
+local TabMorphBtn = Instance.new("TextButton")
+TabMorphBtn.Size = UDim2.new(0.49, 0, 1, 0)
+TabMorphBtn.Position = UDim2.new(0.51, 0, 0, 0)
+TabMorphBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+TabMorphBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+TabMorphBtn.Font = Enum.Font.GothamBold
+TabMorphBtn.TextSize = 13
+TabMorphBtn.Text = "แปลงร่าง"
+TabMorphBtn.Parent = TabBar
+Instance.new("UICorner", TabMorphBtn).CornerRadius = UDim.new(0, 7)
+
+local function createPage(name)
+	local page = Instance.new("ScrollingFrame")
+	page.Name = name
+	page.Size = UDim2.new(1, -20, 1, -94)
+	page.Position = UDim2.new(0, 10, 0, 88)
+	page.BackgroundTransparency = 1
+	page.ScrollBarThickness = 5
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.Visible = false
+	page.Parent = MainFrame
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = page
+	return page
+end
+
+local PageGeneral = createPage("GeneralPage")
+local PageMorph = createPage("MorphPage")
+PageGeneral.Visible = true
+
+local function setGuiVisible(vis)
+	MainFrame.Visible = vis
+	ToggleBtn.Text = vis and "FFH4X [ON]" or "FFH4X [OFF]"
+end
+
+ToggleBtn.MouseButton1Click:Connect(function()
+	setGuiVisible(not MainFrame.Visible)
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+	setGuiVisible(false)
+end)
+
+TabGeneralBtn.MouseButton1Click:Connect(function()
+	PageGeneral.Visible = true
+	PageMorph.Visible = false
+	TabGeneralBtn.BackgroundColor3 = Color3.fromRGB(255, 115, 20)
+	TabGeneralBtn.TextColor3 = Color3.fromRGB(15, 15, 15)
+	TabMorphBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+	TabMorphBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+end)
+
+TabMorphBtn.MouseButton1Click:Connect(function()
+	PageGeneral.Visible = false
+	PageMorph.Visible = true
+	TabMorphBtn.BackgroundColor3 = Color3.fromRGB(45, 200, 110)
+	TabMorphBtn.TextColor3 = Color3.fromRGB(15, 15, 15)
+	TabGeneralBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+	TabMorphBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+end)
+
+local function makeToggle(parent, text, accentColor, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -6, 0, 38)
+	btn.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+	btn.TextColor3 = Color3.fromRGB(240, 240, 245)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 13
+	btn.Text = text .. " : OFF"
+	btn.Parent = parent
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	local stroke = Instance.new("UIStroke", btn)
+	stroke.Color = Color3.fromRGB(55, 55, 70)
+	stroke.Thickness = 1
+
+	local active = false
+	btn.MouseButton1Click:Connect(function()
+		active = not active
+		btn.Text = text .. (active and " : ON" or " : OFF")
+		btn.BackgroundColor3 = active and accentColor or Color3.fromRGB(26, 26, 34)
+		btn.TextColor3 = active and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(240, 240, 245)
+		callback(active)
+	end)
+	return btn
+end
+
+local function makeNumberRow(parent, labelText, defaultVal, minVal, maxVal, onToggle, onValueChange)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 40)
+	row.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+	row.Parent = parent
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+	local toggle = Instance.new("TextButton")
+	toggle.Size = UDim2.new(0.56, 0, 1, 0)
+	toggle.BackgroundColor3 = Color3.fromRGB(34, 34, 44)
+	toggle.TextColor3 = Color3.fromRGB(240, 240, 245)
+	toggle.Font = Enum.Font.GothamBold
+	toggle.TextSize = 12
+	toggle.Text = labelText .. " : OFF"
+	toggle.Parent = row
+	Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 8)
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.new(0.40, 0, 0.78, 0)
+	box.Position = UDim2.new(0.58, 0, 0.11, 0)
+	box.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+	box.TextColor3 = Color3.fromRGB(255, 170, 60)
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 12
+	box.Text = tostring(defaultVal)
+	box.ClearTextOnFocus = false
+	box.Parent = row
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+
+	local active = false
+	toggle.MouseButton1Click:Connect(function()
+		active = not active
+		toggle.Text = labelText .. (active and " : ON" or " : OFF")
+		toggle.BackgroundColor3 = active and Color3.fromRGB(255, 115, 20) or Color3.fromRGB(34, 34, 44)
+		toggle.TextColor3 = active and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(240, 240, 245)
+		onToggle(active)
+	end)
+
+	box.FocusLost:Connect(function()
+		local num = tonumber(box.Text) or defaultVal
+		num = math.clamp(math.floor(num), minVal, maxVal)
+		box.Text = tostring(num)
+		onValueChange(num)
+	end)
+end
+
+--------------------------------------------------
+-- ระบบเคลื่อนที่แบบบังคับทิศทาง + ลอยค้างเมื่อหยุด
+--------------------------------------------------
+local function resetHoverAnchor()
+	State.HoverCFrame = nil
+end
+
+local function applyDirectionalFlight(char, hum, root, dt)
+	local cam = getCamera()
+	if not cam or not root or not hum then return end
+
+	local moveDir = hum.MoveDirection
+	local speed = State.SpeedEnabled and math.min(State.SpeedValue, 160) or 42
+	local lookVec = cam.CFrame.LookVector
+	local flatLook = Vector3.new(lookVec.X, 0, lookVec.Z)
+	if flatLook.Magnitude < 0.01 then
+		flatLook = root.CFrame.LookVector
+	else
+		flatLook = flatLook.Unit
+	end
+
+	if moveDir.Magnitude > 0.05 then
+		State.HoverCFrame = nil
+		local pitch = lookVec.Y
+		local dir = (moveDir + Vector3.new(0, pitch * 1.15, 0))
+		if dir.Magnitude > 0.01 then
+			dir = dir.Unit
+		else
+			dir = flatLook
+		end
+
+		local nextPos = root.Position + dir * speed * dt
+		root.CFrame = CFrame.lookAt(nextPos, nextPos + flatLook)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	else
+		if not State.HoverCFrame then
+			State.HoverCFrame = CFrame.lookAt(root.Position, root.Position + flatLook)
+		else
+			State.HoverCFrame = CFrame.lookAt(State.HoverCFrame.Position, State.HoverCFrame.Position + flatLook)
+		end
+		root.CFrame = State.HoverCFrame
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+end
+
+--------------------------------------------------
+-- เอฟเฟกต์แปลงร่างเสือ & นก & แมงมุม
+--------------------------------------------------
+local function saveLightingOnce()
+	if next(SavedLighting) == nil then
+		SavedLighting.Ambient = Lighting.Ambient
+		SavedLighting.OutdoorAmbient = Lighting.OutdoorAmbient
+		SavedLighting.FogColor = Lighting.FogColor
+		SavedLighting.FogEnd = Lighting.FogEnd
+		SavedLighting.ClockTime = Lighting.ClockTime
+	end
+end
+
+local function restoreLighting()
+	if next(SavedLighting) ~= nil then
+		Lighting.Ambient = SavedLighting.Ambient
+		Lighting.OutdoorAmbient = SavedLighting.OutdoorAmbient
+		Lighting.FogColor = SavedLighting.FogColor
+		Lighting.FogEnd = SavedLighting.FogEnd
+		Lighting.ClockTime = SavedLighting.ClockTime
+	end
+	local atm = Lighting:FindFirstChild("FFH4X_Atmo")
+	if atm then atm:Destroy() end
+end
+
+local function playSound(parent, soundId, volume, pitch)
+	local ok, sound = pcall(function()
+		local s = Instance.new("Sound")
+		s.SoundId = soundId
+		s.Volume = volume or 2.5
+		s.PlaybackSpeed = pitch or 1
+		s.Parent = parent or Workspace
+		s:Play()
+		task.delay(6, function()
+			if s and s.Parent then s:Destroy() end
+		end)
+		return s
+	end)
+	return ok and sound or nil
+end
+
+local function clearMorphModel()
+	for _, name in ipairs({"ActiveMorph_" .. player.Name, "ActiveSmoke_" .. player.Name, "FFH4X_Beam", "FFH4X_Burst", "FFH4X_LegBurst", "FFH4X_SnakeDiscBeam"}) do
+		local obj = MorphFolder:FindFirstChild(name)
+		if obj then obj:Destroy() end
+	end
+	local char = getChar()
+	if char then
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") and part:GetAttribute("FFH4X_Hidden") then
+				part.LocalTransparencyModifier = 0
+				part:SetAttribute("FFH4X_Hidden", nil)
+			end
+			if part:IsA("BasePart") and part:GetAttribute("FFH4X_OrigSize") then
+				part.Size = part:GetAttribute("FFH4X_OrigSize")
+				part:SetAttribute("FFH4X_OrigSize", nil)
+			end
+		end
+		local hum = getHumanoid(char)
+		if hum then
+			for _, prop in ipairs({"HipHeight", "BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale"}) do
+				local orig = hum:GetAttribute("FFH4X_" .. prop)
+				if orig ~= nil then
+					if typeof(orig) == "number" then
+						hum[prop] = orig
+					elseif hum:FindFirstChild(prop) then
+						hum[prop].Value = orig
+					end
+					hum:SetAttribute("FFH4X_" .. prop, nil)
+				end
+			end
+		end
+	end
+end
+
+local function hideOriginalBody(char)
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			part:SetAttribute("FFH4X_Hidden", true)
+			part.LocalTransparencyModifier = 1
+		end
+	end
+end
+
+local function shrinkCharToTiny(char, hum, root, duration)
+	if not char or not root then return end
+	local origSizes = {}
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			if not part:GetAttribute("FFH4X_OrigSize") then
+				part:SetAttribute("FFH4X_OrigSize", part.Size)
+			end
+			origSizes[part] = part.Size
+		end
+	end
+
+	local steps = 20
+	local stepTime = (duration or 0.8) / steps
+	for i = 1, steps do
+		local scale = math.max(0.22, 1 - (i / steps) * 0.78)
+		for part, origSz in pairs(origSizes) do
+			if part and part.Parent then
+				part.Size = origSz * scale
+			end
+		end
+		task.wait(stepTime)
+	end
+end
+
+local function spawnLegBurstEffect(pos, color)
+	if not pos then return end
+	local burst = Instance.new("Part")
+	burst.Name = "FFH4X_LegBurst"
+	burst.Anchored = true
+	burst.CanCollide = false
+	burst.Material = Enum.Material.Neon
+	burst.Color = color or Color3.fromRGB(185, 65, 255)
+	burst.Transparency = 0.2
+	burst.Shape = Enum.PartType.Ball
+	burst.Size = Vector3.new(0.8, 0.8, 0.8)
+	burst.CFrame = CFrame.new(pos)
+	burst.Parent = MorphFolder
+
+	playSound(burst, "rbxassetid://142070127", 1.2, 1.55)
+
+	TweenService:Create(burst, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(4.2, 4.2, 4.2),
+		Transparency = 1
+	}):Play()
+
+	task.delay(0.32, function()
+		if burst and burst.Parent then burst:Destroy() end
+	end)
+end
+
+local function buildTigerModel(char, root)
+	clearMorphModel()
+	hideOriginalBody(char)
+
+	local tiger = Instance.new("Model")
+	tiger.Name = "ActiveMorph_" .. player.Name
+	tiger.Parent = MorphFolder
+
+	local furOrange = Color3.fromRGB(235, 95, 15)
+	local stripeBlack = Color3.fromRGB(20, 20, 24)
+	local glowEye = Color3.fromRGB(255, 220, 50)
+
+	local function makePart(name, size, color, material)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.CanCollide = false
+		p.Massless = true
+		p.Parent = tiger
+		return p
+	end
+
+	local body = makePart("TigerBody", Vector3.new(3.2, 2.4, 6.2), furOrange, Enum.Material.Cobblestone)
+	local bodyWeld = Instance.new("Weld")
+	bodyWeld.Part0 = root
+	bodyWeld.Part1 = body
+	bodyWeld.C0 = CFrame.new(0, 0.2, 0)
+	bodyWeld.Parent = body
+
+	for i = -2, 2 do
+		local stripe = makePart("Stripe_" .. i, Vector3.new(3.28, 2.45, 0.45), stripeBlack)
+		local sw = Instance.new("Weld")
+		sw.Part0 = body
+		sw.Part1 = stripe
+		sw.C0 = CFrame.new(0, 0, i * 1.1)
+		sw.Parent = stripe
+	end
+
+	local head = makePart("TigerHead", Vector3.new(2.5, 2.2, 2.6), furOrange, Enum.Material.Cobblestone)
+	local headMotor = Instance.new("Motor6D")
+	headMotor.Part0 = body
+	headMotor.Part1 = head
+	headMotor.C0 = CFrame.new(0, 0.7, -3.8)
+	headMotor.Parent = head
+
+	local snout = makePart("Snout", Vector3.new(1.5, 1.1, 1.4), Color3.fromRGB(245, 210, 175))
+	local snWeld = Instance.new("Weld")
+	snWeld.Part0 = head
+	snWeld.Part1 = snout
+	snWeld.C0 = CFrame.new(0, -0.35, -1.5)
+	snWeld.Parent = snout
+
+	for _, side in ipairs({-1, 1}) do
+		local ear = makePart("Ear_" .. side, Vector3.new(0.7, 0.8, 0.6), stripeBlack)
+		local ew = Instance.new("Weld")
+		ew.Part0 = head
+		ew.Part1 = ear
+		ew.C0 = CFrame.new(side * 0.85, 1.35, 0.2)
+		ew.Parent = ear
+
+		local eye = makePart("Eye_" .. side, Vector3.new(0.32, 0.28, 0.25), glowEye, Enum.Material.Neon)
+		local eyew = Instance.new("Weld")
+		eyew.Part0 = head
+		eyew.Part1 = eye
+		eyew.C0 = CFrame.new(side * 0.65, 0.25, -1.25)
+		eyew.Parent = eye
+	end
+
+	local legs = {}
+	local legOffsets = {
+		FL = Vector3.new(-1.15, -1.0, -2.1),
+		FR = Vector3.new(1.15, -1.0, -2.1),
+		BL = Vector3.new(-1.15, -1.0, 2.1),
+		BR = Vector3.new(1.15, -1.0, 2.1),
+	}
+	for name, off in pairs(legOffsets) do
+		local leg = makePart("Leg_" .. name, Vector3.new(0.85, 2.3, 0.95), furOrange, Enum.Material.Cobblestone)
+		local motor = Instance.new("Motor6D")
+		motor.Part0 = body
+		motor.Part1 = leg
+		motor.C0 = CFrame.new(off)
+		motor.Parent = leg
+		legs[name] = {part = leg, motor = motor, base = off}
+	end
+
+	local tailSegments = {}
+	local prevPart = body
+	local prevC0 = CFrame.new(0, 0.5, 3.2) * CFrame.Angles(math.rad(25), 0, 0)
+	for t = 1, 3 do
+		local seg = makePart("Tail_" .. t, Vector3.new(0.45, 0.45, 1.7), t == 3 and stripeBlack or furOrange)
+		local m = Instance.new("Motor6D")
+		m.Part0 = prevPart
+		m.Part1 = seg
+		m.C0 = prevC0
+		m.Parent = seg
+		table.insert(tailSegments, {motor = m, baseC0 = prevC0, index = t})
+		prevPart = seg
+		prevC0 = CFrame.new(0, 0, 1.6) * CFrame.Angles(math.rad(-8), 0, 0)
+	end
+
+	local smokeAnchor = Instance.new("Part")
+	smokeAnchor.Name = "ActiveSmoke_" .. player.Name
+	smokeAnchor.Size = Vector3.new(1, 1, 1)
+	smokeAnchor.Transparency = 1
+	smokeAnchor.CanCollide = false
+	smokeAnchor.Massless = true
+	smokeAnchor.Parent = MorphFolder
+
+	local sw = Instance.new("Weld")
+	sw.Part0 = root
+	sw.Part1 = smokeAnchor
+	sw.Parent = smokeAnchor
+
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(255, 35, 35)
+	smoke.Size = 4.5
+	smoke.Opacity = 0.55
+	smoke.RiseVelocity = 3
+	smoke.Parent = smokeAnchor
+
+	return {
+		model = tiger,
+		body = body,
+		headMotor = headMotor,
+		legs = legs,
+		tail = tailSegments,
+	}
+end
+
+local function buildBirdModel(char, root)
+	clearMorphModel()
+	hideOriginalBody(char)
+
+	local bird = Instance.new("Model")
+	bird.Name = "ActiveMorph_" .. player.Name
+	bird.Parent = MorphFolder
+
+	local featherGreen = Color3.fromRGB(45, 215, 95)
+	local wingTip = Color3.fromRGB(20, 110, 50)
+	local beakColor = Color3.fromRGB(255, 195, 30)
+
+	local function makePart(name, size, color, mat)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = mat or Enum.Material.SmoothPlastic
+		p.CanCollide = false
+		p.Massless = true
+		p.Parent = bird
+		return p
+	end
+
+	local torso = makePart("BirdTorso", Vector3.new(2.2, 2.0, 3.6), featherGreen)
+	local tw = Instance.new("Weld")
+	tw.Part0 = root
+	tw.Part1 = torso
+	tw.Parent = torso
+
+	local head = makePart("BirdHead", Vector3.new(1.5, 1.5, 1.6), featherGreen)
+	local hw = Instance.new("Weld")
+	hw.Part0 = torso
+	hw.Part1 = head
+	hw.C0 = CFrame.new(0, 0.7, -2.1)
+	hw.Parent = head
+
+	local beak = makePart("Beak", Vector3.new(0.65, 0.55, 1.2), beakColor)
+	local bw = Instance.new("Weld")
+	bw.Part0 = head
+	bw.Part1 = beak
+	bw.C0 = CFrame.new(0, -0.1, -1.2)
+	bw.Parent = beak
+
+	local leftWing = makePart("LeftWing", Vector3.new(5.5, 0.35, 2.4), featherGreen)
+	local lwMotor = Instance.new("Motor6D")
+	lwMotor.Part0 = torso
+	lwMotor.Part1 = leftWing
+	lwMotor.C0 = CFrame.new(-1.1, 0.4, -0.2)
+	lwMotor.Parent = leftWing
+
+	local rightWing = makePart("RightWing", Vector3.new(5.5, 0.35, 2.4), featherGreen)
+	local rwMotor = Instance.new("Motor6D")
+	rwMotor.Part0 = torso
+	rwMotor.Part1 = rightWing
+	rwMotor.C0 = CFrame.new(1.1, 0.4, -0.2)
+	rwMotor.Parent = rightWing
+
+	local tail = makePart("BirdTail", Vector3.new(1.8, 0.25, 2.2), wingTip)
+	local tailW = Instance.new("Weld")
+	tailW.Part0 = torso
+	tailW.Part1 = tail
+	tailW.C0 = CFrame.new(0, 0.1, 2.6)
+	tailW.Parent = tail
+
+	local smokeAnchor = Instance.new("Part")
+	smokeAnchor.Name = "ActiveSmoke_" .. player.Name
+	smokeAnchor.Size = Vector3.new(1, 1, 1)
+	smokeAnchor.Transparency = 1
+	smokeAnchor.CanCollide = false
+	smokeAnchor.Massless = true
+	smokeAnchor.Parent = MorphFolder
+
+	local sw = Instance.new("Weld")
+	sw.Part0 = root
+	sw.Part1 = smokeAnchor
+	sw.Parent = smokeAnchor
+
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(40, 255, 90)
+	smoke.Size = 4.5
+	smoke.Opacity = 0.55
+	smoke.RiseVelocity = 3
+	smoke.Parent = smokeAnchor
+
+	return {
+		model = bird,
+		lwMotor = lwMotor,
+		rwMotor = rwMotor,
+	}
+end
+
+--------------------------------------------------
+-- โมเดลแปลงร่างเป็นงู + แสงทรงกลมแบนบางแนวตั้งลงจากฟ้า + ล็อคกล้อง + โผล่จากพื้นตั้งแต่หัวจนเห็นหาง
+--------------------------------------------------
+local function getGroundAtPosition(char, pos)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {char, MorphFolder}
+	local hit = Workspace:Raycast(pos + Vector3.new(0, 6, 0), Vector3.new(0, -40, 0), params)
+	if hit then
+		return hit.Position.Y
+	end
+	return pos.Y - 3
+end
+
+local function buildSnakeModel(char, root)
+	clearMorphModel()
+	hideOriginalBody(char)
+
+	local snake = Instance.new("Model")
+	snake.Name = "ActiveMorph_" .. player.Name
+	snake.Parent = MorphFolder
+
+	local scaleGreen = Color3.fromRGB(36, 168, 72)
+	local bellyLime = Color3.fromRGB(115, 225, 105)
+	local darkPattern = Color3.fromRGB(18, 68, 34)
+	local eyeGold = Color3.fromRGB(255, 215, 40)
+
+	local function makePart(name, size, color, mat, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = mat or Enum.Material.SmoothPlastic
+		p.Shape = shape or Enum.PartType.Block
+		p.CanCollide = false
+		p.Massless = true
+		p.Parent = snake
+		return p
+	end
+
+	-- หัวและลำตัววางเรียงตามแกน Z (หัวอยู่ด้านหน้า -Z, ลำตัวและหางไล่ไปด้านหลัง +Z)
+	local head = makePart("SnakeHead", Vector3.new(2.1, 1.5, 2.7), scaleGreen, Enum.Material.Cobblestone, Enum.PartType.Block)
+	local headWeld = Instance.new("Weld")
+	headWeld.Part0 = root
+	headWeld.Part1 = head
+	headWeld.C0 = CFrame.new(0, 0.2, -2.4)
+	headWeld.Parent = head
+
+	local jaw = makePart("SnakeBellyJaw", Vector3.new(1.7, 0.55, 2.3), bellyLime, Enum.Material.SmoothPlastic, Enum.PartType.Block)
+	local jawWeld = Instance.new("Weld")
+	jawWeld.Part0 = head
+	jawWeld.Part1 = jaw
+	jawWeld.C0 = CFrame.new(0, -0.55, 0.05)
+	jawWeld.Parent = jaw
+
+	for _, side in ipairs({-1, 1}) do
+		local eye = makePart("SnakeEye_" .. side, Vector3.new(0.32, 0.32, 0.36), eyeGold, Enum.Material.Neon, Enum.PartType.Ball)
+		local ew = Instance.new("Weld")
+		ew.Part0 = head
+		ew.Part1 = eye
+		ew.C0 = CFrame.new(side * 0.92, 0.28, -0.55)
+		ew.Parent = eye
+	end
+
+	local tongue = makePart("SnakeTongue", Vector3.new(0.16, 0.08, 1.3), Color3.fromRGB(235, 45, 75), Enum.Material.Neon, Enum.PartType.Block)
+	local tongueMotor = Instance.new("Motor6D")
+	tongueMotor.Part0 = head
+	tongueMotor.Part1 = tongue
+	tongueMotor.C0 = CFrame.new(0, -0.18, -1.85)
+	tongueMotor.Parent = tongue
+
+	-- ข้อปล้องลำตัวและหาง 12 ปล้อง ไล่จากหัวไปยังปลายหาง
+	local segments = {}
+	local segCount = 12
+	for i = 1, segCount do
+		local tRatio = (i - 1) / (segCount - 1)
+		local radius = 1.95 * (1 - tRatio * 0.78)
+		local segLen = 1.65 * (1 - tRatio * 0.25)
+		local zPos = -0.7 + (i - 1) * 1.48
+
+		local seg = makePart(
+			"SnakeSeg_" .. i,
+			Vector3.new(radius, radius * 0.86, segLen),
+			(i % 2 == 0) and darkPattern or scaleGreen,
+			Enum.Material.Cobblestone,
+			Enum.PartType.Ball
+		)
+		local motor = Instance.new("Motor6D")
+		motor.Part0 = root
+		motor.Part1 = seg
+		motor.C0 = CFrame.new(0, 0.05, zPos)
+		motor.Parent = seg
+
+		table.insert(segments, {
+			part = seg,
+			motor = motor,
+			baseC0 = motor.C0,
+			index = i,
+			tRatio = tRatio,
+		})
+	end
+
+	local smokeAnchor = Instance.new("Part")
+	smokeAnchor.Name = "ActiveSmoke_" .. player.Name
+	smokeAnchor.Size = Vector3.new(1, 1, 1)
+	smokeAnchor.Transparency = 1
+	smokeAnchor.CanCollide = false
+	smokeAnchor.Massless = true
+	smokeAnchor.Parent = MorphFolder
+
+	local sw = Instance.new("Weld")
+	sw.Part0 = root
+	sw.Part1 = smokeAnchor
+	sw.Parent = smokeAnchor
+
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(55, 235, 110)
+	smoke.Size = 4.0
+	smoke.Opacity = 0.5
+	smoke.RiseVelocity = 2.5
+	smoke.Parent = smokeAnchor
+
+	return {
+		model = snake,
+		head = head,
+		headWeld = headWeld,
+		jaw = jaw,
+		tongueMotor = tongueMotor,
+		segments = segments,
+	}
+end
+
+local function runSnakeDescentAndEmerge(char, hum, root)
+	local cam = getCamera()
+	if not char or not hum or not root or not cam then return nil end
+
+	State.IsTransforming = true
+	State.HoverCFrame = nil
+
+	-- ซ่อนตัวละครเดิมตั้งแต่เริ่มแปลงร่าง
+	hideOriginalBody(char)
+	local groundY = getGroundAtPosition(char, root.Position)
+	local groundPos = Vector3.new(root.Position.X, groundY + 1.15, root.Position.Z)
+
+	-- ตรึงตัวละครให้อยู่กับที่บนพื้นช่วงแสงลงมาและงูโผล่
+	local flatLook = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if flatLook.Magnitude < 0.01 then
+		flatLook = Vector3.new(0, 0, -1)
+	else
+		flatLook = flatLook.Unit
+	end
+	local anchorCf = CFrame.lookAt(groundPos, groundPos + flatLook)
+	root.CFrame = anchorCf
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+
+	local oldCamType = cam.CameraType
+	local oldCamSubject = cam.CameraSubject
+	cam.CameraType = Enum.CameraType.Scriptable
+
+	-- แสงทรงกลมแบนๆ บางๆ แนวตั้ง: ใช้ทรงกระบอกที่หมุนแกน Z ให้หน้าตัดวงกลมตั้งฉากกับพื้น และบีบความหนาให้บางเหมือนแผ่นแสง
+	local startHeight = 85
+	local discStartPos = Vector3.new(groundPos.X, groundY + startHeight, groundPos.Z)
+	local discEndPos = Vector3.new(groundPos.X, groundY + 1.2, groundPos.Z)
+
+	local discBeam = Instance.new("Part")
+	discBeam.Name = "FFH4X_SnakeDiscBeam"
+	discBeam.Anchored = true
+	discBeam.CanCollide = false
+	discBeam.Material = Enum.Material.Neon
+	discBeam.Color = Color3.fromRGB(85, 255, 145)
+	discBeam.Transparency = 0.18
+	discBeam.Shape = Enum.PartType.Cylinder
+	-- สำหรับ Cylinder ใน Roblox: ความยาวแกน X คือความหนาของแผ่นแสง (บางๆ), แกน Y และ Z คือรัศมีวงกลมแบน
+	discBeam.Size = Vector3.new(0.45, 15, 15)
+	discBeam.CFrame = CFrame.lookAt(discStartPos, discStartPos + flatLook) * CFrame.Angles(0, math.rad(90), 0)
+	discBeam.Parent = MorphFolder
+
+	playSound(root, "rbxassetid://138186576", 3.2, 1.15)
+
+	-- ค่อยๆ เลื่อนแสงลงมาจากฟ้าช้าๆ พร้อมล็อคหน้าจอให้ตามลงมาพร้อมกับแสง
+	local descendSteps = 95
+	for i = 1, descendSteps do
+		if not State.MorphSnake or not discBeam.Parent then break end
+		local alpha = i / descendSteps
+		-- ค่อยๆ ลงช้าๆ แบบนุ่มนวล
+		local smoothAlpha = alpha * alpha * (3 - 2 * alpha)
+		local currentPos = discStartPos:Lerp(discEndPos, smoothAlpha)
+		discBeam.CFrame = CFrame.lookAt(currentPos, currentPos + flatLook) * CFrame.Angles(0, math.rad(90), 0)
+
+		-- ล็อคหน้าจอลงมาพร้อมกับแสงตลอดเวลา
+		local camPos = currentPos + Vector3.new(0, 4.5, 14)
+		local camFocus = currentPos - Vector3.new(0, 1.5, 0)
+		cam.CFrame = CFrame.lookAt(camPos, camFocus)
+		RunService.RenderStepped:Wait()
+	end
+
+	if not State.MorphSnake then
+		if discBeam and discBeam.Parent then discBeam:Destroy() end
+		cam.CameraType = (oldCamType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or oldCamType
+		cam.CameraSubject = oldCamSubject
+		State.IsTransforming = false
+		return nil
+	end
+
+	-- แสงถึงพื้นแล้ว: ทำให้ตัวละครผู้ใช้หายไปและสร้างโมเดลงูที่ซ่อนอยู่ใต้พื้นก่อน
+	hideOriginalBody(char)
+	local snakeRig = buildSnakeModel(char, root)
+
+	-- ซ่อนชิ้นส่วนงูไว้ใต้พื้นก่อน แล้วค่อยๆ โผล่จากพื้นตั้งแต่หัวจนเห็นหาง
+	local partsToReveal = {}
+	table.insert(partsToReveal, {part = snakeRig.head, origC0 = CFrame.new(0, 0.2, -2.4), isHead = true, motor = nil, weld = snakeRig.head:FindFirstChildOfClass("Weld")})
+	table.insert(partsToReveal, {part = snakeRig.jaw, origC0 = CFrame.new(0, -0.55, 0.05), isHead = false, motor = nil, weld = snakeRig.jaw:FindFirstChildOfClass("Weld")})
+	for _, segData in ipairs(snakeRig.segments) do
+		table.insert(partsToReveal, {
+			part = segData.part,
+			origC0 = segData.baseC0,
+			isHead = false,
+			motor = segData.motor,
+			weld = nil,
+		})
+	end
+
+	for _, item in ipairs(partsToReveal) do
+		item.part.Transparency = 1
+		if item.motor then
+			item.motor.C0 = item.origC0 * CFrame.new(0, -8.5, 0)
+		end
+	end
+
+	playSound(root, "rbxassetid://142070127", 2.4, 1.25)
+
+	-- ไล่โผล่จากหัวไปยังหางทีละปล้องจนครบถึงหาง
+	for idx, item in ipairs(partsToReveal) do
+		if not State.MorphSnake then break end
+		item.part.Transparency = 0
+		if item.part.Name == "SnakeTongue" then
+			item.part.Transparency = 0
+		end
+		if item.motor then
+			TweenService:Create(item.motor, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				C0 = item.origC0
+			}):Play()
+		end
+		-- ขยายแผ่นแสงให้สว่างจางหายไปพร้อมกับที่งูโผล่ขึ้นมาจากพื้น
+		if discBeam and discBeam.Parent then
+			local expandScale = 15 + idx * 1.4
+			TweenService:Create(discBeam, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(0.35, expandScale, expandScale),
+				Transparency = math.min(0.95, 0.22 + (idx / #partsToReveal) * 0.75)
+			}):Play()
+		end
+		local dtStep = RunService.RenderStepped:Wait()
+		cam.CFrame = CFrame.lookAt(groundPos + Vector3.new(0, 5.5, 13.5), groundPos + Vector3.new(0, 0.5, -1.5))
+	end
+
+	task.wait(0.25)
+	if discBeam and discBeam.Parent then
+		discBeam:Destroy()
+	end
+
+	-- คืนกล้องให้ผู้เล่นบังคับได้ตามปกติ
+	cam.CameraType = (oldCamType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or oldCamType
+	cam.CameraSubject = hum
+	State.IsTransforming = false
+
+	return snakeRig
+end
+
+--------------------------------------------------
+-- ปุ่มฟังก์ชัน: สคริปรวม & แปลงร่าง
+--------------------------------------------------
+local tigerRig = nil
+local birdRig = nil
+local snakeRig = nil
+
+makeToggle(PageGeneral, "บิน (ตามทิศหน้าจอ)", Color3.fromRGB(255, 115, 20), function(on)
+	State.Fly = on
+	resetHoverAnchor()
+end)
+
+makeNumberRow(PageGeneral, "วิ่งไว (1-800)", State.SpeedValue, 1, 800,
+	function(on)
+		State.SpeedEnabled = on
+		local hum = getHumanoid(getChar())
+		if hum then
+			hum.WalkSpeed = on and State.SpeedValue or 16
+		end
+	end,
+	function(val)
+		State.SpeedValue = val
+		local hum = getHumanoid(getChar())
+		if hum and State.SpeedEnabled then
+			hum.WalkSpeed = val
+		end
+	end
+)
+
+makeNumberRow(PageGeneral, "กระโดดสูง (1-800)", State.JumpValue, 1, 800,
+	function(on)
+		State.JumpEnabled = on
+		local hum = getHumanoid(getChar())
+		if hum then
+			hum.UseJumpPower = true
+			hum.JumpPower = on and State.JumpValue or 50
+		end
+	end,
+	function(val)
+		State.JumpValue = val
+		local hum = getHumanoid(getChar())
+		if hum and State.JumpEnabled then
+			hum.UseJumpPower = true
+			hum.JumpPower = val
+		end
+	end
+)
+
+makeToggle(PageGeneral, "กระโดดไม่จำกัด", Color3.fromRGB(255, 115, 20), function(on)
+	State.InfJump = on
+end)
+
+UserInputService.JumpRequest:Connect(function()
+	if State.InfJump then
+		local hum = getHumanoid(getChar())
+		if hum then
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		end
+	end
+end)
+
+local function hasItemMatching(plr, keywords)
+	local containers = {plr:FindFirstChild("Backpack"), plr.Character}
+	for _, container in ipairs(containers) do
+		if container then
+			for _, item in ipairs(container:GetChildren()) do
+				if item:IsA("Tool") then
+					local nameLower = string.lower(item.Name)
+					for _, kw in ipairs(keywords) do
+						if string.find(nameLower, string.lower(kw), 1, true) then
+							return true
+						end
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+local function getRoleColor(plr)
+	local knifeKeys = {"knife", "มีด", "dagger", "blade"}
+	local gunKeys = {"gun", "ปืน", "pistol", "rifle", "shotgun", "revolver", "smg", "sniper"}
+	if hasItemMatching(plr, knifeKeys) then
+		return Color3.fromRGB(255, 45, 45)
+	elseif hasItemMatching(plr, gunKeys) then
+		return Color3.fromRGB(45, 130, 255)
+	else
+		return Color3.fromRGB(45, 235, 95)
+	end
+end
+
+local function clearESP()
+	for _, child in ipairs(ESPFolder:GetChildren()) do
+		child:Destroy()
+	end
+end
+
+local function updateESP()
+	if not State.ESP then
+		clearESP()
+		return
+	end
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player and plr.Character then
+			local hlName = "ESP_" .. plr.Name
+			local hl = ESPFolder:FindFirstChild(hlName)
+			if not hl then
+				hl = Instance.new("Highlight")
+				hl.Name = hlName
+				hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				hl.FillTransparency = 0.45
+				hl.OutlineTransparency = 0
+				hl.Parent = ESPFolder
+			end
+			hl.Adornee = plr.Character
+			local col = getRoleColor(plr)
+			hl.FillColor = col
+			hl.OutlineColor = col
+		end
+	end
+end
+
+makeToggle(PageGeneral, "มองทะลุ / ตรวจจับบทบาท", Color3.fromRGB(255, 115, 20), function(on)
+	State.ESP = on
+	if not on then
+		clearESP()
+	end
+end)
+
+makeToggle(PageGeneral, "ทะลุกำแพง", Color3.fromRGB(255, 115, 20), function(on)
+	State.Noclip = on
+	if not on then
+		local char = getChar()
+		if char then
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then
+					part.CanCollide = true
+				end
+			end
+		end
+	end
+end)
+
+makeToggle(PageMorph, "แปลงร่างเป็นเสือ", Color3.fromRGB(255, 105, 15), function(on)
+	State.MorphTiger = on
+	if on then
+		State.MorphBird = false
+		State.MorphSpider = false
+		SpiderCrawlSession.active = false
+		SpiderCrawlSession.normal = nil
+		SpiderCrawlSession.anchorCFrame = nil
+		birdRig = nil
+		spiderRig = nil
+		task.spawn(function()
+			runDescentSequence(
+				Color3.fromRGB(255, 110, 15),
+				Color3.fromRGB(255, 115, 20),
+				4,
+				Color3.fromRGB(255, 95, 10)
+			)
+			if State.MorphTiger then
+				local char = getChar()
+				local root = getRoot(char)
+				if char and root then
+					tigerRig = buildTigerModel(char, root)
+				end
+			end
+		end)
+	else
+		tigerRig = nil
+		clearMorphModel()
+		restoreLighting()
+	end
+end)
+
+makeToggle(PageMorph, "แปลงร่างเป็นนก", Color3.fromRGB(45, 215, 95), function(on)
+	State.MorphBird = on
+	resetHoverAnchor()
+	if on then
+		State.MorphTiger = false
+		State.MorphSpider = false
+		SpiderCrawlSession.active = false
+		SpiderCrawlSession.normal = nil
+		SpiderCrawlSession.anchorCFrame = nil
+		tigerRig = nil
+		spiderRig = nil
+		task.spawn(function()
+			runDescentSequence(
+				Color3.fromRGB(45, 235, 95),
+				Color3.fromRGB(45, 220, 95),
+				4,
+				Color3.fromRGB(50, 240, 100)
+			)
+			if State.MorphBird then
+				local char = getChar()
+				local root = getRoot(char)
+				if char and root then
+					birdRig = buildBirdModel(char, root)
+				end
+			end
+		end)
+	else
+		birdRig = nil
+		clearMorphModel()
+		restoreLighting()
+	end
+end)
+
+makeToggle(PageMorph, "แปลงร่างเป็นงู", Color3.fromRGB(55, 225, 115), function(on)
+	State.MorphSnake = on
+	resetHoverAnchor()
+	if on then
+		State.MorphTiger = false
+		State.MorphBird = false
+		tigerRig = nil
+		birdRig = nil
+
+		task.spawn(function()
+			local char = getChar()
+			local hum = getHumanoid(char)
+			local root = getRoot(char)
+			if not char or not hum or not root then return end
+
+			snakeRig = runSnakeDescentAndEmerge(char, hum, root)
+		end)
+	else
+		snakeRig = nil
+		clearMorphModel()
+	end
+end)
+
+--------------------------------------------------
+-- ลูปหลัก
+--------------------------------------------------
+RunService.RenderStepped:Connect(function(dt)
+	local char = getChar()
+	local hum = getHumanoid(char)
+	local root = getRoot(char)
+
+	if char and hum and root then
+		if State.SpeedEnabled and hum.WalkSpeed ~= State.SpeedValue then
+			hum.WalkSpeed = State.SpeedValue
+		end
+		if State.JumpEnabled then
+			hum.UseJumpPower = true
+			if hum.JumpPower ~= State.JumpValue then
+				hum.JumpPower = State.JumpValue
+			end
+		end
+
+		if State.Noclip then
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then
+					part.CanCollide = false
+				end
+			end
+		end
+
+		if (State.Fly or State.MorphBird) and not State.IsTransforming then
+			applyDirectionalFlight(char, hum, root, dt)
+		end
+
+		local t = os.clock()
+		if State.MorphTiger and tigerRig then
+			local vel = root.AssemblyLinearVelocity
+			local horizSpeed = hum.MoveDirection.Magnitude > 0.05 and 16 or Vector3.new(vel.X, 0, vel.Z).Magnitude
+			local state = hum:GetState()
+			local isJumpingOrRising = (state == Enum.HumanoidStateType.Jumping) or (vel.Y > 4)
+			local isFalling = (state == Enum.HumanoidStateType.Freefall) or (vel.Y < -4)
+
+			local swing = math.sin(t * 11) * 0.75
+			if isJumpingOrRising then
+				tigerRig.legs.FL.motor.C0 = CFrame.new(tigerRig.legs.FL.base) * CFrame.Angles(math.rad(-45), 0, 0)
+				tigerRig.legs.FR.motor.C0 = CFrame.new(tigerRig.legs.FR.base) * CFrame.Angles(math.rad(-45), 0, 0)
+				tigerRig.legs.BL.motor.C0 = CFrame.new(tigerRig.legs.BL.base) * CFrame.Angles(math.rad(40), 0, 0)
+				tigerRig.legs.BR.motor.C0 = CFrame.new(tigerRig.legs.BR.base) * CFrame.Angles(math.rad(40), 0, 0)
+			elseif isFalling then
+				tigerRig.legs.FL.motor.C0 = CFrame.new(tigerRig.legs.FL.base) * CFrame.Angles(math.rad(-25), 0, math.rad(-18))
+				tigerRig.legs.FR.motor.C0 = CFrame.new(tigerRig.legs.FR.base) * CFrame.Angles(math.rad(-25), 0, math.rad(18))
+				tigerRig.legs.BL.motor.C0 = CFrame.new(tigerRig.legs.BL.base) * CFrame.Angles(math.rad(25), 0, math.rad(-15))
+				tigerRig.legs.BR.motor.C0 = CFrame.new(tigerRig.legs.BR.base) * CFrame.Angles(math.rad(25), 0, math.rad(15))
+			elseif horizSpeed > 1 then
+				tigerRig.legs.FL.motor.C0 = CFrame.new(tigerRig.legs.FL.base) * CFrame.Angles(swing, 0, 0)
+				tigerRig.legs.FR.motor.C0 = CFrame.new(tigerRig.legs.FR.base) * CFrame.Angles(-swing, 0, 0)
+				tigerRig.legs.BL.motor.C0 = CFrame.new(tigerRig.legs.BL.base) * CFrame.Angles(-swing, 0, 0)
+				tigerRig.legs.BR.motor.C0 = CFrame.new(tigerRig.legs.BR.base) * CFrame.Angles(swing, 0, 0)
+			else
+				for _, legData in pairs(tigerRig.legs) do
+					legData.motor.C0 = CFrame.new(legData.base)
+				end
+			end
+
+			local tailSpeed = (horizSpeed > 1 or isJumpingOrRising or isFalling) and 13 or 4
+			local tailAmp = (horizSpeed > 1 or isJumpingOrRising or isFalling) and 0.45 or 0.16
+			for _, seg in ipairs(tigerRig.tail) do
+				local wave = math.sin(t * tailSpeed - seg.index * 0.8) * tailAmp
+				seg.motor.C0 = seg.baseC0 * CFrame.Angles(0, wave, wave * 0.4)
+			end
+		end
+
+		if State.MorphBird and birdRig then
+			local flap = math.sin(t * 14) * 0.65
+			birdRig.lwMotor.C0 = CFrame.new(-1.1, 0.4, -0.2) * CFrame.Angles(0, 0, flap)
+			birdRig.rwMotor.C0 = CFrame.new(1.1, 0.4, -0.2) * CFrame.Angles(0, 0, -flap)
+		end
+
+		if State.MorphSnake and snakeRig then
+			local vel = root.AssemblyLinearVelocity
+			local horizVel = Vector3.new(vel.X, 0, vel.Z)
+			local moveDir = hum.MoveDirection
+			local isMoving = (moveDir.Magnitude > 0.05) or (horizVel.Magnitude > 1.2)
+
+			-- คำนวณการเลี้ยวจากส่วนประกอบด้านข้าง (Cross product) ระหว่างทิศที่หันหน้ากับทิศที่กำลังเดิน/เคลื่อนที่
+			local lookFlat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+			if lookFlat.Magnitude < 0.01 then
+				lookFlat = Vector3.new(0, 0, -1)
+			else
+				lookFlat = lookFlat.Unit
+			end
+
+			local dirVec = moveDir.Magnitude > 0.05 and moveDir.Unit or (horizVel.Magnitude > 1.2 and horizVel.Unit or lookFlat)
+			-- ค่าบวก = เลี้ยวซ้าย, ค่าลบ = เลี้ยวขวา (ในพิกัดขวาของ Roblox)
+			local turnSign = lookFlat:Cross(dirVec).Y
+			local turnAmount = math.clamp(turnSign * 1.4, -0.85, 0.85)
+
+			local slitherSpeed = isMoving and 15 or 5
+			local slitherAmp = isMoving and 0.62 or 0.16
+			local bobAmp = isMoving and 0.24 or 0.05
+
+			-- ขยับหัวและกรามให้ส่ายตามจังหวะเดินและเอียง/หันรับการเลี้ยว
+			if snakeRig.headWeld then
+				local headYaw = math.sin(t * slitherSpeed) * (slitherAmp * 0.45) + (turnAmount * 0.35)
+				local headRoll = -turnAmount * 0.28
+				local headBob = math.abs(math.cos(t * slitherSpeed)) * bobAmp
+				snakeRig.headWeld.C0 = CFrame.new(0, 0.2 + headBob, -2.4) * CFrame.Angles(0, headYaw, headRoll)
+			end
+
+			-- ปล้องลำตัวและหางเลื้อยเป็นคลื่น S-curve ไล่จากหัวไปหาง พร้อมโค้งตามทิศที่เลี้ยว
+			for _, segData in ipairs(snakeRig.segments) do
+				if segData.part.Transparency < 0.5 then
+					local phase = segData.index * 0.72
+					local waveYaw = math.sin(t * slitherSpeed - phase) * slitherAmp
+					-- ปล้องด้านหลังโค้งสวนทางกับมุมเลี้ยวของหัวเพื่อสร้างโค้งตัวงูเวลาเลี้ยว
+					local turnCurveYaw = -turnAmount * (segData.tRatio * 0.95)
+					local waveY = math.abs(math.sin(t * slitherSpeed - phase)) * (bobAmp * (1 - segData.tRatio * 0.5))
+					local sideShift = math.sin(t * slitherSpeed - phase) * (0.32 * (0.35 + segData.tRatio * 0.65))
+
+					segData.motor.C0 = segData.baseC0
+						* CFrame.new(sideShift, waveY, 0)
+						* CFrame.Angles(0, waveYaw + turnCurveYaw, -turnAmount * 0.22)
+				end
+			end
+
+			if snakeRig.tongueMotor then
+				local flick = math.max(0, math.sin(t * 10)) * 0.75
+				local flickSide = math.sin(t * 22) * 0.12
+				snakeRig.tongueMotor.C0 = CFrame.new(flickSide, -0.18, -1.85 - flick)
+			end
+		end
+	end
+
+	updateESP()
+end)
+
+player.CharacterAdded:Connect(function(newChar)
+	tigerRig = nil
+	birdRig = nil
+	snakeRig = nil
+	resetHoverAnchor()
+	clearMorphModel()
+	task.wait(0.5)
+	local hum = getHumanoid(newChar)
+	if hum then
+		if State.SpeedEnabled then hum.WalkSpeed = State.SpeedValue end
+		if State.JumpEnabled then
+			hum.UseJumpPower = true
+			hum.JumpPower = State.JumpValue
+		end
+	end
+end)
